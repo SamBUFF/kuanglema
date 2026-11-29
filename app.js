@@ -434,7 +434,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     splashCountdownTimer: null
   };
 
-  let state = loadState();
+  let state = null;
+  state = loadState();
 
   function loadState() {
     try {
@@ -449,7 +450,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       // ignore corrupted storage
     }
     const fresh = createDefaultState();
-    saveState(fresh);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+    } catch (_) {
+      // ignore quota errors
+    }
     return fresh;
   }
 
@@ -1616,14 +1621,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     el.textContent = `${hh}:${mm}`;
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  function boot() {
     bindEvents();
     renderAll();
     updateClock();
     setInterval(updateClock, 30000);
     startSplashScreen();
     registerServiceWorker();
-  });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
 }
 
 if (typeof module !== 'undefined' && module.exports) {
