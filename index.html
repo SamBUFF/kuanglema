@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="旷了吗">
+  <meta name="theme-color" content="#F6F6F6" id="theme-color-meta">
+  <meta name="description" content="旷了吗 — 课表清楚，考勤有效。大学生分周课表、考勤量化、缺课前试算与离线备份工具。">
+  <title>旷了吗 — 大学生旷课计算器</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- ================= Launch Splash Screen (Parody: 旷课是一种信仰 / 学不通) ================= -->
+  <div id="splash-screen" class="splash-screen" role="dialog" aria-label="启动页">
+    <button type="button" id="splash-skip-btn" class="splash-skip-btn" aria-label="跳过启动页">
+      跳过 <span id="splash-countdown">3s</span>
+    </button>
+
+    <div class="splash-stage" id="splash-stage">
+      <!-- Staggered Songti Editorial Slogan -->
+      <div class="splash-slogan" aria-label="旷课是一种信仰">
+        <span class="slogan-char char-kuang">旷</span>
+        <span class="slogan-char char-ke">课</span>
+        <span class="slogan-char char-shi">是</span>
+        <span class="slogan-pair char-yizhong">一 种</span>
+        <span class="slogan-char char-xin">信</span>
+        <span class="slogan-char char-yang">仰</span>
+
+        <span class="splash-hairline hairline-top" aria-hidden="true"></span>
+        <span class="splash-hairline hairline-bottom" aria-hidden="true"></span>
+
+        <img src="./assets/splash-boats.png" alt="" class="splash-boats" aria-hidden="true">
+      </div>
+
+      <!-- Center Open Book + Floating Particles -->
+      <div class="splash-book-wrap">
+        <img src="./assets/splash-book.png" alt="" class="splash-book" aria-hidden="true">
+      </div>
+
+      <!-- Bottom Lockup: Inverted B&W Logo + 学不通 -->
+      <div class="splash-lockup">
+        <img src="./assets/splash-logo-bw.png" alt="学不通图标" class="splash-logo">
+        <span class="splash-brand-text">学不通</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= Main App Workspace ================= -->
+  <div id="app-root" class="app-shell">
+    <!-- Left Brand Column (Desktop >= 1024px) -->
+    <aside class="brand-rail" aria-label="应用导航与信息">
+      <div class="brand-rail-main">
+        <div class="app-squircle" aria-hidden="true">
+          <img src="./icons/icon.svg" alt="旷了吗图标">
+        </div>
+        <h1 class="brand-title">旷了吗</h1>
+        <p class="brand-tagline">课表清楚，考勤有效。</p>
+
+        <div class="rail-status-group">
+          <button type="button" class="rail-pill" id="rail-semester-btn" title="切换或归档学期">
+            <span class="rail-pill-dot"></span>
+            <span id="rail-semester-name">2026-2027 春季学期</span>
+          </button>
+          <div class="rail-week-row">
+            <span>当前第 <strong id="rail-current-week">1</strong> 周</span>
+            <div class="rail-week-stepper">
+              <button type="button" id="rail-week-prev" aria-label="上一周">‹</button>
+              <button type="button" id="rail-week-next" aria-label="下一周">›</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="rail-actions">
+          <button type="button" class="btn btn-primary btn-block" id="rail-add-course-btn">+ 添加课程</button>
+          <button type="button" class="btn btn-soft btn-block" id="rail-rules-btn">考勤规则与备份</button>
+          <button type="button" class="btn btn-ghost btn-block" id="rail-replay-splash-btn">重看启动页</button>
+        </div>
+      </div>
+
+      <div class="brand-rail-footer">
+        <span class="rail-footnote">离线本地存储 · 隐私安全</span>
+      </div>
+    </aside>
+
+    <!-- Center Mobile / iPhone Frame Column -->
+    <main class="phone-stage" aria-label="移动端主界面">
+      <div class="phone-frame">
+        <!-- Mobile Top Bar (compact header inside phone frame & mobile viewport) -->
+        <header class="phone-statusbar" aria-hidden="true">
+          <span class="status-time" id="live-clock">09:41</span>
+          <div class="dynamic-island"></div>
+          <div class="status-icons">
+            <span class="sig-bars"><i></i><i></i><i></i><i></i></span>
+            <span class="wifi-dot">5G</span>
+            <span class="bat-pill"><i></i></span>
+          </div>
+        </header>
+
+        <!-- Phone Scrollable Screen Content -->
+        <div class="phone-screen" id="phone-screen">
+          <!-- TAB 1: 今日 -->
+          <section class="tab-panel active" id="tab-today" data-tab="today">
+            <div class="screen-header">
+              <div>
+                <h2 class="screen-title">今日课程</h2>
+                <div class="screen-subtitle-row">
+                  <span class="screen-subtitle" id="today-date-label">3月18日 周二</span>
+                  <span class="preview-hint-pill" id="today-preview-pill" hidden></span>
+                </div>
+              </div>
+              <button type="button" class="icon-circle-btn" id="mobile-add-course-btn" title="添加课程" aria-label="添加课程">＋</button>
+            </div>
+
+            <!-- Weekday Quick Switcher -->
+            <div class="weekday-strip" id="today-weekday-strip" role="tablist" aria-label="星期切换"></div>
+
+            <!-- Today's Course Cards -->
+            <div class="course-card-list" id="today-course-list"></div>
+          </section>
+
+          <!-- TAB 2: 课表 (shown inside phone frame when user taps 课表 tab, and always primary on mobile) -->
+          <section class="tab-panel" id="tab-schedule" data-tab="schedule">
+            <div class="screen-header">
+              <div>
+                <h2 class="screen-title">分周课表</h2>
+                <div class="screen-subtitle" id="mobile-schedule-subtitle">第 1 周 · 点击格子可新增或编辑</div>
+              </div>
+              <button type="button" class="icon-circle-btn" id="schedule-add-course-btn" title="添加课程" aria-label="添加课程">＋</button>
+            </div>
+
+            <div class="card compact-card">
+              <div class="week-pills" id="mobile-week-pills"></div>
+              <div class="timetable-wrap" id="mobile-timetable-grid"></div>
+            </div>
+
+            <div class="split-cards mobile-only-tools">
+              <button type="button" class="feature-mini-card" data-action="open-import">
+                <div class="feature-mini-title">便捷导入</div>
+                <div class="feature-mini-visual import-diagram" aria-hidden="true">
+                  <span class="scan-box"></span>
+                  <span class="arrow-right">→</span>
+                  <span class="check-box">✓</span>
+                </div>
+                <div class="feature-mini-cap">截图识别，核对导入</div>
+              </button>
+              <button type="button" class="feature-mini-card" data-action="open-share">
+                <div class="feature-mini-title">口令分享</div>
+                <div class="feature-mini-visual share-diagram" aria-hidden="true">
+                  <span class="bubble-dot">···</span>
+                  <span class="paste-badge">粘贴口令</span>
+                </div>
+                <div class="feature-mini-cap">复制分享，粘贴识别</div>
+              </button>
+            </div>
+          </section>
+
+          <!-- TAB 3: 分析 (shown inside phone frame when user taps 分析 tab, and always primary on mobile) -->
+          <section class="tab-panel" id="tab-analytics" data-tab="analytics">
+            <div class="screen-header">
+              <div>
+                <h2 class="screen-title">考勤分析</h2>
+                <div class="screen-subtitle" id="mobile-analytics-subtitle">红线规则：缺课 &lt; 1/3</div>
+              </div>
+              <button type="button" class="text-pill-btn" data-action="open-data">学期与备份</button>
+            </div>
+
+            <div class="card">
+              <div class="card-head-row">
+                <h3 class="card-title">考勤量化</h3>
+                <span class="card-hint">点击课程查看明细</span>
+              </div>
+              <div class="quant-list" id="mobile-quant-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head-row">
+                <h3 class="card-title">缺课前试算</h3>
+              </div>
+              <div class="sim-controls" id="mobile-sim-controls">
+                <select class="sim-select" id="mobile-sim-course" aria-label="选择试算课程"></select>
+                <div class="stepper" role="group" aria-label="计划缺课次数">
+                  <button type="button" class="stepper-btn" id="mobile-sim-minus" aria-label="减少">−</button>
+                  <span class="stepper-val" id="mobile-sim-count">1次</span>
+                  <button type="button" class="stepper-btn" id="mobile-sim-plus" aria-label="增加">＋</button>
+                </div>
+                <button type="button" class="btn btn-primary sim-cta" id="mobile-sim-run">试算</button>
+              </div>
+              <div class="sim-result" id="mobile-sim-result"></div>
+            </div>
+
+            <button type="button" class="capabilities-strip mobile-only-tools" data-action="open-data">
+              离线计算 · 本地备份 · 学期归档
+            </button>
+            <div class="mobile-only-tools mobile-replay-row">
+              <button type="button" class="btn btn-ghost btn-sm" data-action="replay-splash">重看「旷课是一种信仰」启动页</button>
+            </div>
+          </section>
+        </div>
+
+        <!-- Pinned Bottom Tab Bar -->
+        <nav class="phone-tabbar" aria-label="主标签导航">
+          <button type="button" class="tabbar-item active" data-switch-tab="today">
+            <svg viewBox="0 0 24 24" class="tab-icon" aria-hidden="true">
+              <rect x="3.5" y="4.5" width="17" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M8 2.8v3.4M16 2.8v3.4M3.5 9.5h17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <rect x="7.5" y="12.5" width="3.5" height="3.5" rx="0.8" fill="currentColor"/>
+            </svg>
+            <span>今日</span>
+          </button>
+          <button type="button" class="tabbar-item" data-switch-tab="schedule">
+            <svg viewBox="0 0 24 24" class="tab-icon" aria-hidden="true">
+              <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M9.2 4.5v15M14.8 4.5v15M3.5 9.8h17M3.5 14.8h17" stroke="currentColor" stroke-width="1.6"/>
+            </svg>
+            <span>课表</span>
+          </button>
+          <button type="button" class="tabbar-item" data-switch-tab="analytics">
+            <svg viewBox="0 0 24 24" class="tab-icon" aria-hidden="true">
+              <path d="M5 19V13M12 19V5M19 19V9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+            <span>分析</span>
+          </button>
+        </nav>
+      </div>
+    </main>
+
+    <!-- Right Modular Feature Cards Column (Desktop >= 1024px) -->
+    <section class="desktop-widgets" aria-label="功能看板">
+      <!-- Card 1: 分周课表 -->
+      <div class="card widget-card">
+        <div class="card-head-row">
+          <h3 class="card-title">分周课表</h3>
+          <button type="button" class="text-link-btn" id="desktop-add-course-link">+ 新增课程</button>
+        </div>
+        <div class="week-pills" id="desktop-week-pills"></div>
+        <div class="timetable-wrap" id="desktop-timetable-grid"></div>
+      </div>
+
+      <!-- Card 2: 考勤量化 -->
+      <div class="card widget-card">
+        <div class="card-head-row">
+          <h3 class="card-title">考勤量化</h3>
+          <span class="card-hint" id="desktop-rule-hint">红线 &lt; 1/3 · 3次迟到/早退=1次缺课</span>
+        </div>
+        <div class="quant-list" id="desktop-quant-list"></div>
+      </div>
+
+      <!-- Card 3: 缺课前试算 -->
+      <div class="card widget-card">
+        <div class="card-head-row">
+          <h3 class="card-title">缺课前试算</h3>
+          <span class="card-hint">先试算风险再决定</span>
+        </div>
+        <div class="sim-controls">
+          <select class="sim-select" id="desktop-sim-course" aria-label="选择试算课程"></select>
+          <div class="stepper" role="group" aria-label="计划缺课次数">
+            <button type="button" class="stepper-btn" id="desktop-sim-minus" aria-label="减少">−</button>
+            <span class="stepper-val" id="desktop-sim-count">1次</span>
+            <button type="button" class="stepper-btn" id="desktop-sim-plus" aria-label="增加">＋</button>
+          </div>
+          <button type="button" class="btn btn-primary sim-cta" id="desktop-sim-run">试算</button>
+        </div>
+        <div class="sim-result" id="desktop-sim-result"></div>
+      </div>
+
+      <!-- Card 4: Split 便捷导入 + 口令分享 -->
+      <div class="split-cards">
+        <button type="button" class="feature-mini-card" data-action="open-import">
+          <div class="feature-mini-title">便捷导入</div>
+          <div class="feature-mini-visual import-diagram" aria-hidden="true">
+            <span class="scan-box">
+              <svg viewBox="0 0 28 28" width="22" height="22">
+                <path d="M6 10V6h4M18 6h4v4M6 18v4h4M22 18v4h-4" stroke="#64748B" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <rect x="9" y="10" width="10" height="8" rx="1.5" fill="#CBD5E1"/>
+              </svg>
+            </span>
+            <span class="arrow-right">→</span>
+            <span class="check-box">
+              <svg viewBox="0 0 28 28" width="22" height="22">
+                <rect x="4" y="4" width="20" height="20" rx="4" fill="#EFF6FF" stroke="#BFDBFE"/>
+                <path d="M8.5 10.5l2 2 3.5-3.5M8.5 16.5l2 2 3.5-3.5M16 11h4M16 17h4" stroke="#2563EB" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+              </svg>
+            </span>
+          </div>
+          <div class="feature-mini-cap">截图识别，核对导入</div>
+        </button>
+
+        <button type="button" class="feature-mini-card" data-action="open-share">
+          <div class="feature-mini-title">口令分享</div>
+          <div class="feature-mini-visual share-diagram" aria-hidden="true">
+            <span class="bubble-dot">···</span>
+            <span class="paste-badge">
+              <svg viewBox="0 0 16 16" width="13" height="13" style="vertical-align:-2px;margin-right:3px;">
+                <rect x="4" y="3" width="9" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M6 3V2h5v1" stroke="currentColor" stroke-width="1.4" fill="none"/>
+              </svg>粘贴口令
+            </span>
+          </div>
+          <div class="feature-mini-cap">复制分享，粘贴识别</div>
+        </button>
+      </div>
+
+      <!-- Bottom Capabilities Bar -->
+      <button type="button" class="capabilities-strip" data-action="open-data">
+        离线计算 · 本地备份 · 学期归档
+      </button>
+    </section>
+  </div>
+
+  <!-- ================= Modals ================= -->
+  <!-- 1. Add / Edit Course Modal -->
+  <div class="modal-backdrop" id="course-modal" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="course-modal-title">
+      <div class="modal-header">
+        <h3 id="course-modal-title">添加课程</h3>
+        <button type="button" class="modal-close" data-close-modal="course-modal" aria-label="关闭">✕</button>
+      </div>
+      <form id="course-form" class="modal-body">
+        <input type="hidden" id="cf-id">
+        <div class="form-grid">
+          <label class="field span-2">
+            <span>课程名称 *</span>
+            <input type="text" id="cf-name" placeholder="例如：大学英语3" required maxlength="40">
+          </label>
+          <label class="field">
+            <span>上课教室</span>
+            <input type="text" id="cf-location" placeholder="例如：教428" maxlength="30">
+          </label>
+          <label class="field">
+            <span>任课教师（选填）</span>
+            <input type="text" id="cf-teacher" placeholder="例如：李老师" maxlength="20">
+          </label>
+          <label class="field">
+            <span>星期 *</span>
+            <select id="cf-day">
+              <option value="1">周一</option>
+              <option value="2">周二</option>
+              <option value="3">周三</option>
+              <option value="4">周四</option>
+              <option value="5">周五</option>
+              <option value="6">周六</option>
+              <option value="7">周日</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>节次时间 *</span>
+            <select id="cf-slot"></select>
+          </label>
+          <label class="field">
+            <span>起始周</span>
+            <input type="number" id="cf-start-week" min="1" max="25" value="1">
+          </label>
+          <label class="field">
+            <span>结束周</span>
+            <input type="number" id="cf-end-week" min="1" max="25" value="16">
+          </label>
+          <label class="field">
+            <span>单双周</span>
+            <select id="cf-week-type">
+              <option value="all">每周</option>
+              <option value="odd">仅单周</option>
+              <option value="even">仅双周</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>总授课次数 *</span>
+            <input type="number" id="cf-total-sessions" min="1" max="100" value="16">
+          </label>
+          <label class="field span-2">
+            <span>单科最大可旷次数（留空则按学期红线自动计算）</span>
+            <input type="number" id="cf-max-override" min="0" max="50" placeholder="自动按规则计算">
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger-soft" id="cf-delete-btn" hidden>删除课程</button>
+          <div class="spacer"></div>
+          <button type="button" class="btn btn-ghost" data-close-modal="course-modal">取消</button>
+          <button type="submit" class="btn btn-primary">保存课程</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Course History & Detail Modal -->
+  <div class="modal-backdrop" id="history-modal" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="history-modal-title">
+      <div class="modal-header">
+        <h3 id="history-modal-title">考勤明细</h3>
+        <button type="button" class="modal-close" data-close-modal="history-modal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body" id="history-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 3. Convenient Import (OCR + Text Parser + Review Table) Modal -->
+  <div class="modal-backdrop" id="import-modal" hidden>
+    <div class="modal-sheet modal-lg" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+      <div class="modal-header">
+        <h3 id="import-modal-title">便捷导入 · 截图识别与核对</h3>
+        <button type="button" class="modal-close" data-close-modal="import-modal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="segmented-tabs" role="tablist">
+          <button type="button" class="seg-btn active" data-import-mode="ocr">截图 OCR 识别</button>
+          <button type="button" class="seg-btn" data-import-mode="text">文本粘贴解析</button>
+        </div>
+
+        <div id="import-ocr-pane" class="import-pane">
+          <label class="upload-dropzone" id="ocr-dropzone">
+            <input type="file" id="ocr-file-input" accept="image/*" hidden>
+            <div class="upload-icon">📷</div>
+            <div class="upload-title">点击选择或拖拽课表截图</div>
+            <div class="upload-sub">浏览器本地识别（支持教务系统课表截图、超星/正方/青果课表）</div>
+          </label>
+          <div id="ocr-preview-wrap" class="ocr-preview-wrap" hidden>
+            <img id="ocr-preview-img" alt="课表截图预览">
+            <div class="ocr-progress-box">
+              <div class="ocr-status-text" id="ocr-status-text">准备识别...</div>
+              <div class="progress-track"><div class="progress-fill safe" id="ocr-progress-bar" style="width:0%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="import-text-pane" class="import-pane" hidden>
+          <div class="text-import-bar">
+            <span>粘贴课表文本（每行一门课，支持「星期/时间/教室/周次」）</span>
+            <button type="button" class="text-link-btn" id="fill-sample-import-btn">填入示例课表</button>
+          </div>
+          <textarea id="import-raw-text" class="code-textarea" rows="5" placeholder="例如：&#10;大学英语3 周二 08:00-09:40 教428 1-16周&#10;设计表现技法 周二 10:00-11:40 教513 1-16周"></textarea>
+          <button type="button" class="btn btn-soft btn-sm" id="parse-text-btn">解析文本到下方核对表</button>
+        </div>
+
+        <div class="review-section">
+          <div class="review-header">
+            <strong>核对导入列表</strong>
+            <button type="button" class="text-link-btn" id="add-review-row-btn">+ 手动加一行</button>
+          </div>
+          <div class="review-list" id="import-review-list">
+            <div class="empty-hint">上传截图或解析文本后，可在此逐条核对并修正课程信息。</div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="import-replace-mode">
+            <span>覆盖当前学期已有课表</span>
+          </label>
+          <div class="spacer"></div>
+          <button type="button" class="btn btn-ghost" data-close-modal="import-modal">取消</button>
+          <button type="button" class="btn btn-primary" id="confirm-import-btn">确认导入</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Share Token Modal -->
+  <div class="modal-backdrop" id="share-modal" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+      <div class="modal-header">
+        <h3 id="share-modal-title">口令分享 · 课表互通</h3>
+        <button type="button" class="modal-close" data-close-modal="share-modal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="share-block">
+          <div class="share-block-head">
+            <strong>生成我的分享口令</strong>
+            <button type="button" class="btn btn-primary btn-sm" id="copy-share-token-btn">复制口令</button>
+          </div>
+          <textarea id="share-export-text" class="code-textarea" rows="3" readonly></textarea>
+          <div class="form-hint">发给同班同学，对方复制整段文字后粘贴即可一键导入相同课表。</div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="share-block">
+          <div class="share-block-head">
+            <strong>粘贴识别他人分享口令</strong>
+            <button type="button" class="text-link-btn" id="paste-clipboard-btn">从剪贴板粘贴</button>
+          </div>
+          <textarea id="share-import-text" class="code-textarea" rows="3" placeholder="在此粘贴包含 KLM1:... 的口令文本"></textarea>
+          <div id="share-preview-box" class="share-preview-box" hidden></div>
+          <div class="modal-footer tight">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="share-replace-mode">
+              <span>覆盖当前课表</span>
+            </label>
+            <div class="spacer"></div>
+            <button type="button" class="btn btn-soft" id="parse-share-btn">识别口令</button>
+            <button type="button" class="btn btn-primary" id="apply-share-btn" disabled>导入课表</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Offline Backup, Rules & Semester Archive Modal -->
+  <div class="modal-backdrop" id="data-modal" hidden>
+    <div class="modal-sheet modal-lg" role="dialog" aria-modal="true" aria-labelledby="data-modal-title">
+      <div class="modal-header">
+        <h3 id="data-modal-title">离线计算 · 本地备份 · 学期归档</h3>
+        <button type="button" class="modal-close" data-close-modal="data-modal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <section class="data-section">
+          <h4>考勤规则设置（当前学期）</h4>
+          <div class="form-grid">
+            <label class="field">
+              <span>挂科缺课红线</span>
+              <select id="rule-fail-ratio">
+                <option value="0.3333333333">严格小于 1/3（高校通用）</option>
+                <option value="0.25">严格小于 1/4（较严课程）</option>
+                <option value="0.2">严格小于 1/5（实验/体育）</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>迟到 / 早退折算</span>
+              <select id="rule-late-per-absent">
+                <option value="3">每 3 次折算 1 次缺课</option>
+                <option value="2">每 2 次折算 1 次缺课</option>
+                <option value="0">不折算为缺课</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>总周数</span>
+              <input type="number" id="rule-total-weeks" min="4" max="25" value="16">
+            </label>
+            <label class="field checkbox-field">
+              <input type="checkbox" id="rule-show-weekend">
+              <span>课表网格显示周六、周日</span>
+            </label>
+          </div>
+          <div class="row-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="save-rules-btn">保存规则</button>
+          </div>
+        </section>
+
+        <div class="divider"></div>
+
+        <section class="data-section">
+          <div class="section-row-head">
+            <h4>学期管理与归档</h4>
+            <button type="button" class="btn btn-soft btn-sm" id="new-semester-btn">+ 新建学期</button>
+          </div>
+          <div class="semester-list" id="semester-list"></div>
+        </section>
+
+        <div class="divider"></div>
+
+        <section class="data-section">
+          <h4>本地 JSON 备份与恢复</h4>
+          <p class="form-hint">所有数据均保存在本机浏览器中，不上传任何服务器。更换设备前请导出 JSON 备份。</p>
+          <div class="row-actions wrap">
+            <button type="button" class="btn btn-soft btn-sm" id="export-json-btn">导出本地备份 (.json)</button>
+            <label class="btn btn-soft btn-sm" for="import-json-input">从备份文件恢复</label>
+            <input type="file" id="import-json-input" accept=".json,application/json" hidden>
+            <button type="button" class="btn btn-ghost btn-sm" id="modal-replay-splash-btn">重看启动页</button>
+            <button type="button" class="btn btn-danger-soft btn-sm" id="reset-demo-btn">恢复示例数据</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
